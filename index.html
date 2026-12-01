@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D Digital Twin — Simulasi Sistem Terminal Curah Cair (CPO)</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+  <!-- TOP NAVIGATION BAR (ORANYE - PUTIH) -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">3D</div>
+      <div class="brand-text">
+        <span class="brand-sub">DIGITAL TWIN &bull; PEMODELAN SISTEM INDUSTRI</span>
+        <h1>Simulasi Bongkar Muat Terminal Curah Cair (CPO)</h1>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span id="shipCycleBadge" class="cycle-pill">Fase: Kapal Sandar &amp; Bongkar</span>
+      <button id="btnToggleSim" class="btn btn-primary">Jeda</button>
+      <button id="btnResetSim" class="btn btn-outline">Reset</button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="workspace">
+    <!-- 3D VIEWPORT SECTION -->
+    <section class="viewport-card">
+      <div class="viewport-toolbar">
+        <div class="cam-group">
+          <span class="cam-label">Sudut Kamera:</span>
+          <button class="cam-btn active" data-cam="overview">Overview</button>
+          <button class="cam-btn" data-cam="jetty">Jetty &amp; Tanker</button>
+          <button class="cam-btn" data-cam="mla">Loading Arm</button>
+          <button class="cam-btn" data-cam="pump">Stasiun Pompa</button>
+          <button class="cam-btn" data-cam="tanks">Tangki Timbun</button>
+        </div>
+        <div class="sim-clock">
+          Waktu Simulasi: <strong id="simHoursDisplay">0.0 jam</strong>
+        </div>
+      </div>
+
+      <div id="canvasContainer"></div>
+
+      <!-- LEGEND OVERLAY -->
+      <div class="scene-legend">
+        <span><i class="dot dot-orange"></i> Aliran CPO</span>
+        <span><i class="dot dot-green"></i> Normal</span>
+        <span><i class="dot dot-amber"></i> Waspada</span>
+        <span><i class="dot dot-red"></i> Bottleneck</span>
+      </div>
+
+      <!-- BOTTLENECK STATUS BANNER -->
+      <div id="bottleneckBanner" class="status-banner status-ok">
+        Status Sistem: NORMAL — Siklus bongkar muat tanker, pompa trestle, dan tangki timbun seimbang.
+      </div>
+    </section>
+
+    <!-- CONTROL & ANALYTICS SIDEBAR -->
+    <aside class="sidebar">
+      <!-- KPI CARDS -->
+      <div class="card">
+        <div class="card-header">
+          <h2>Indikator Kinerja Utama (KPI)</h2>
+          <span class="tag-orange">Real-Time</span>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi-box">
+            <span class="kpi-label">Utilisasi Dermaga (&rho;)</span>
+            <span class="kpi-val" id="kpiRho">0.0%</span>
+            <span class="kpi-hint">Batas aman &lt; 85%</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Waktu Tunggu (W<sub>q</sub>)</span>
+            <span class="kpi-val" id="kpiWq">0.00 jam</span>
+            <span class="kpi-hint">Antrian lepas pantai</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Antrian Tanker (L<sub>q</sub>)</span>
+            <span class="kpi-val" id="kpiLq">0.00 kapal</span>
+            <span class="kpi-hint">Model antrian M/M/1</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Level Tangki Timbun</span>
+            <span class="kpi-val" id="kpiTankPct">42.0%</span>
+            <span class="kpi-hint" id="kpiTankTon">8.400 / 20.000 ton</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- WHAT-IF ANALYSIS SLIDERS -->
+      <div class="card">
+        <div class="card-header">
+          <h2>Parameter What-If Analysis</h2>
+          <span class="tag-outline">Interaktif</span>
+        </div>
+
+        <div class="control-group">
+          <div class="control-top">
+            <label for="arrivalRate">Laju Kedatangan Kapal (&lambda;)</label>
+            <span class="val-pill"><strong id="valArrival">0.30</strong> kapal/jam</span>
+          </div>
+          <input type="range" id="arrivalRate" min="0.10" max="0.85" step="0.05" value="0.30" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-top">
+            <label for="jettyPumpRate">Kapasitas Pompa Dermaga (Q<sub>in</sub>)</label>
+            <span class="val-pill"><strong id="valJettyPump">500</strong> ton/jam</span>
+          </div>
+          <input type="range" id="jettyPumpRate" min="150" max="900" step="25" value="500" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-top">
+            <label for="distRate">Laju Distribusi Keluar (Q<sub>out</sub>)</label>
+            <span class="val-pill"><strong id="valDistRate">320</strong> ton/jam</span>
+          </div>
+          <input type="range" id="distRate" min="100" max="800" step="20" value="320" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-top">
+            <label for="cargoPerShip">Muatan per Kapal Tanker (C)</label>
+            <span class="val-pill"><strong id="valCargo">2500</strong> ton</span>
+          </div>
+          <input type="range" id="cargoPerShip" min="1000" max="5000" step="250" value="2500" />
+        </div>
+      </div>
+
+      <!-- CAUSALITY & MATHEMATICAL MODEL -->
+      <div class="card">
+        <div class="card-header">
+          <h2>Kausalitas &amp; Formulasi Matematis</h2>
+          <span class="tag-orange">M/M/1 &amp; Neraca Massa</span>
+        </div>
+        <div class="causal-flow">
+          <span>Tanker (&lambda;)</span> &rarr;
+          <span>Jetty &amp; MLA (&mu;)</span> &rarr;
+          <span>Pompa (Q<sub>in</sub>)</span> &rarr;
+          <span>Tangki (dV/dt)</span> &rarr;
+          <span>Distribusi (Q<sub>out</sub>)</span>
+        </div>
+        <ul class="formula-list">
+          <li><strong>Laju Pelayanan (&mu;):</strong> &mu; = Q<sub>in</sub> / C</li>
+          <li><strong>Utilisasi Dermaga (&rho;):</strong> &rho; = &lambda; / &mu; (Bottleneck jika &rho; &ge; 0.85)</li>
+          <li><strong>Antrian M/M/1:</strong> L<sub>q</sub> = &rho;&sup2; / (1 &minus; &rho;), &nbsp; W<sub>q</sub> = L<sub>q</sub> / &lambda;</li>
+          <li><strong>Neraca Massa Tangki:</strong> dV/dt = Q<sub>in,aktif</sub> &minus; Q<sub>out</sub></li>
+        </ul>
+      </div>
+    </aside>
+  </main>
+
+  <script src="scene3d.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
